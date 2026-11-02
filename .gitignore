@@ -4,3 +4,7 @@ _run/
 model/
 clean/
 models/
+
+# Controlled study data and locally generated sample-level predictions
+/data/Well*.csv
+/code/data_desensitized_v2/

@@ -6,10 +6,10 @@
 [![Code License: MIT](https://img.shields.io/badge/code%20license-MIT-blue.svg)](LICENSE)
 [![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)](https://www.python.org/)
 [![PyTorch 2.x](https://img.shields.io/badge/PyTorch-2.x-ee4c2c.svg)](https://pytorch.org/)
-[![Data: full de-identified dataset](https://img.shields.io/badge/data-full%20de--identified%20dataset-lightgrey.svg)](#data--ethics)
-[![Reproducible pipeline](https://img.shields.io/badge/reproducible-pipeline-brightgreen.svg)](#reproduction)
+[![Data: controlled access](https://img.shields.io/badge/data-controlled%20access-lightgrey.svg)](#data--ethics)
+[![Reproduction: authorized data required](https://img.shields.io/badge/reproduction-authorized%20data%20required-lightgrey.svg)](#reproduction)
 
-> **What this repo is.** The code and the full de-identified four-well dataset for the FMS-KAN paper (under review). It reproduces the modeling pipeline end-to-end and the study's qualitative results. This is a research snapshot, not a production library — see [Project Status](#project-status).
+> **What this repo is.** The code, aggregate metrics, and manuscript materials for the FMS-KAN paper (under review). **As of 2026-11-02, the current version does not include the four-well CSV dataset or sample-level plotting CSVs.** Reproduction requires separately authorized data placed locally under `data/Well*.csv`; plotting data can then be generated locally. This is a research snapshot, not a production library — see [Project Status](#project-status).
 
 ---
 
@@ -75,7 +75,7 @@ On this pooled split FMS-KAN attains the **highest mean R² (0.981)**; it **lead
 
 > **How to read these numbers.** They are point estimates from **one** pooled random split. Well-log samples are spatially and depth-correlated, so a pooled split can be optimistic — treat these values as an *upper-bound* generalization estimate, **not** a leave-one-well-out (LOWO) claim. They carry **no confidence intervals** (single seed, single split). For the geoscience-credible out-of-distribution test, use `train_lowo.py`, which withholds an entire well at a time. Per-target RMSE/MAE in physical units (MPa, wt%, mD) and per-well breakdowns are written to `final_error_table.csv` and `r2_per_well.json` by the pipeline rather than hand-copied here.
 
-**Released dataset sample counts** (rows per well in `data/`; target columns contain depth-dependent gaps):
+**Original study dataset sample counts** (the CSV files are not included in the current version; target columns contain depth-dependent gaps):
 
 | Well      |    Rows |
 |-----------|--------:|
@@ -108,7 +108,7 @@ Each `f_x(·)` is a low-order spline or elementary function whose exact coeffici
 
 ## Repository Structure
 
-The tree below matches `ls` exactly — every file referenced in [Reproduction](#reproduction) exists.
+The layout below shows the main code and the local data paths used for reproduction. `data/Well*.csv` and generated sample-level files under `code/data_desensitized_v2/` are excluded from version control and are not included in the current version. The repository retains `code/perwell_all.csv` aggregate metrics and the manuscript source, PDF, and figures under `paper/`.
 
 ```
 FMS-KAN-well-logging/
@@ -117,7 +117,7 @@ FMS-KAN-well-logging/
 ├── .gitignore
 ├── code/
 │   ├── prepare_clean.py        # bridge: data/Well*.csv → code/clean/*.csv (RUN THIS FIRST)
-│   ├── build_dataset.py        # raw well logs → cleaned tables (restricted raw logs; NOT runnable from public subset)
+│   ├── build_dataset.py        # raw well logs → cleaned tables (requires separately authorized raw logs)
 │   ├── train_pooled.py         # pooled 70/15/15 split, seven-model comparison table
 │   ├── fms_kan.py              # FMS-KAN multi-scale (G=5→10→15 refinement) vs. standard KAN
 │   ├── finalize_pipeline.py    # train final FMS-KAN + paired Std.KAN, export predictions, weights & per-well CSVs
@@ -127,8 +127,8 @@ FMS-KAN-well-logging/
 │   ├── optimize_scan.py        # optimizer / regularization / grid recipe scan
 │   ├── compute_perwell.py      # per-well R² for baselines (figures)
 │   └── regenerate_v2.py        # regenerate all paper figures
-└── data/
-    ├── WellA.csv               # de-identified subset — DEPTH + 12 log features + SHMAX/TOC/PERM
+└── data/                      # local only; obtain authorization and provide these files separately
+    ├── WellA.csv               # DEPTH + 12 log features + SHMAX/TOC/PERM
     ├── WellB.csv
     ├── WellC.csv
     └── WellD.csv
@@ -161,18 +161,19 @@ Core dependencies (`requirements.txt`; versions currently unpinned — pin them 
 
 ## Quickstart
 
-Under one minute — load the released subset and confirm it parses:
+After obtaining authorization and placing the four tables at `data/WellA.csv` through `data/WellD.csv`, confirm that the local files parse. This check requires those files; they are not downloaded or supplied by this repository:
 
 ```bash
 python - <<'PY'
-import pandas as pd, glob
-for f in sorted(glob.glob("data/Well*.csv")):
+import pandas as pd
+for well in "ABCD":
+    f = f"data/Well{well}.csv"
     df = pd.read_csv(f)
     print(f, df.shape, "targets:", [c for c in ("SHMAX","TOC","PERM") if c in df])
 PY
 ```
 
-Expected output — four wells, 16 columns each (DEPTH + 12 features + 3 targets):
+Expected output for the original study tables — four wells, 16 columns each (DEPTH + 12 features + 3 targets):
 
 ```
 data/WellA.csv (2691, 16) targets: ['SHMAX', 'TOC', 'PERM']
@@ -185,13 +186,15 @@ data/WellD.csv (1144, 16) targets: ['SHMAX', 'TOC', 'PERM']
 
 ## Reproduction
 
-The modeling scripts read internally-named tables under `code/clean/`. The public release ships the de-identified `data/Well*.csv` instead, so **run `prepare_clean.py` first** — it bridges the released tables into the `code/clean/` layout the scripts expect. `build_dataset.py` documents the raw-log → clean-table step, operates on the **restricted raw LAS logs**, and is **not** runnable from the released tables alone (the released `data/Well*.csv` are already its output).
+**Data prerequisite.** Obtain the data provider's authorization and place the four de-identified study tables locally at `data/WellA.csv` through `data/WellD.csv`. The current version includes neither these tables nor the sample-level plotting CSVs. Without separately supplied data, the data-dependent training and figure-regeneration steps cannot run.
+
+The modeling scripts read internally-named tables under `code/clean/`, so **run `prepare_clean.py` first** — it bridges the authorized local tables into the layout the scripts expect. `finalize_pipeline.py` then generates sample-level plotting CSVs locally under `code/data_desensitized_v2/`. Both data paths are excluded from version control. `build_dataset.py` documents the raw-log → clean-table step and requires separate access to the **restricted raw LAS logs**; the cleaned tables alone are insufficient for that step.
 
 ```bash
 # 0. Environment (see Installation) — Python 3.10, seed fixed to 42
 source .venv/bin/activate
 
-# 1. Bridge the released subset into the clean/ layout the scripts expect
+# 1. Bridge the separately authorized local tables into the clean/ layout the scripts expect
 python code/prepare_clean.py
 
 # 2. Seven-model pooled comparison → reproduces the Key Results table
@@ -228,13 +231,13 @@ Runtime is on the order of minutes on CPU. Intermediate directories (`_run/`, `m
 
 ## Data & Ethics
 
-**Released data (this repository).** `data/WellA–D.csv` is the **full, de-identified** four-well wireline-log dataset (all valid depth samples), released with the **data provider's authorization** for the sole purpose of reproducing this study.
+**Current data availability (2026-11-02).** The current version removes the four study CSVs (`data/WellA.csv` through `data/WellD.csv`) and the 12 sample-level plotting CSVs under `code/data_desensitized_v2/`. Neither the full dataset nor a 50% subset is included. Code, aggregate metrics, manuscript files, and paper figures remain available. Reproduction requires separately authorized local data.
 
-- **Anonymization.** Well identities are replaced with neutral labels (Well A–D) and internal well IDs are stripped. The released tables contain the full depth-continuous logs (absolute depth, 12 wireline curves, three targets) and are the exact data behind the paper's reported numbers and figures.
-- **Raw logs.** Only the cleaned, de-identified tables are distributed. The original LAS files and any provider-identifying metadata remain confidential; `build_dataset.py` documents the raw-log → clean-table step for holders of the controlled raw data.
-- **Licensing.** The **code** is MIT-licensed (see [License](#license)). The **data** is **not** MIT — it is provided for research reproduction under the provider's authorization only, with **no redistribution** and no commercial use. Treat `data/` and `code/` as separately licensed.
+- **Study dataset.** The original study used 11,621 rows across four wells, with neutral well labels (Well A–D), absolute depth, 12 wireline curves, and three targets. The sample counts above describe that study dataset, not files supplied by the current version.
+- **Raw logs.** The original LAS files and provider-identifying metadata are not distributed. `build_dataset.py` documents the raw-log → clean-table step for authorized holders of the controlled raw data.
+- **Licensing.** The **code** is MIT-licensed (see [License](#license)). The **data** is **not** MIT; access and research reproduction require the provider's authorization, with **no redistribution** and no commercial use. Repository access does not grant access to or permission to redistribute the study data.
 - **Provenance / citation.** The dataset is not assigned a public DOI. Cite this repository and the paper (see [Citation](#citation)) when using the data.
-- **Access to the full data / provider identity.** Requests are handled case by case, subject to provider approval — contact the corresponding author (see [Contributing & Contact](#contributing--contact)).
+- **Data access.** Requests are handled case by case, subject to provider approval — contact the corresponding author (see [Contributing & Contact](#contributing--contact)). Authorized users can place the tables locally under `data/Well*.csv` and regenerate plotting data with `finalize_pipeline.py`; these sample-level files are excluded from version control.
 
 ---
 
@@ -242,7 +245,7 @@ Runtime is on the order of minutes on CPU. Intermediate directories (`_run/`, `m
 
 - **Stage:** research snapshot accompanying a manuscript **under review** (2026). Interfaces and script layout may change until acceptance.
 - **Preprint / DOI:** not yet available. A preprint link and archival DOI will be added here on release; until then, this repository is the only stable identifier to cite.
-- **Scope:** reproduces the paper's pipeline and qualitative results on the released subset. It is not maintained as a general-purpose KAN library.
+- **Scope:** code and study materials for reproducing the paper's pipeline using separately authorized local data. The current version does not include sample-level datasets. It is not maintained as a general-purpose KAN library.
 
 ---
 
@@ -256,11 +259,11 @@ Runtime is on the order of minutes on CPU. Intermediate directories (`_run/`, `m
 
 ## Citation
 
-If you use this code or the released subset, please cite both the repository and the manuscript. The BibTeX below is provisional (paper under review); update the key and venue once accepted or preprinted.
+If you use this code or obtain authorized access to the study data, please cite both the repository and the manuscript. The BibTeX below is provisional (paper under review); update the key and venue once accepted or preprinted.
 
 ```bibtex
 @misc{gong_fmskan_2026_repo,
-  title        = {FMS-KAN for Well-Logging Knowledge Discovery (code and de-identified subset)},
+  title        = {FMS-KAN for Well-Logging Knowledge Discovery (code and study materials)},
   author       = {Gong, An and Qi, Zhenpeng and Zhang, Yongan and
                   Li, Yizheng and Sun, Youzhuang and Liu, Mingyu},
   year         = {2026},
@@ -296,4 +299,4 @@ If you use this code or the released subset, please cite both the repository and
 ## License
 
 - **Code:** released under the [MIT License](LICENSE).
-- **Data (`data/`):** released only for research reproduction under the data provider's authorization — no redistribution, no commercial use. See [Data & Ethics](#data--ethics).
+- **Study data (not included):** separate provider authorization is required for research reproduction — no redistribution, no commercial use. See [Data & Ethics](#data--ethics).
