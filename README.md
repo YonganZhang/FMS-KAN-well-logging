@@ -2,6 +2,7 @@
 
 **A Feature-guided Multi-Scale Kolmogorov–Arnold Network for *interpretable* prediction of in-situ stress and reservoir parameters from wireline logs — models you read as equations, not just query as black boxes.**
 
+[![Author Homepage](https://img.shields.io/badge/Author%20Homepage-yonganzhang.github.io-1D1D1F?style=flat-square&logo=homepage&logoColor=white)](https://yonganzhang.github.io/)
 [![Status: Under Review](https://img.shields.io/badge/status-under%20review-orange.svg)](#project-status)
 [![Code License: MIT](https://img.shields.io/badge/code%20license-MIT-blue.svg)](LICENSE)
 [![Python 3.10](https://img.shields.io/badge/python-3.10-blue.svg)](https://www.python.org/)
